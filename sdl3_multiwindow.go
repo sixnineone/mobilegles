@@ -88,7 +88,6 @@ var (
 )
 
 // loadMultiWindowFuncs registers the extra SDL3 entry points once.
-// loadMultiWindowFuncs registers the extra SDL3 entry points once.
 func loadMultiWindowFuncs() {
 	if SDL3_GetWindowID != nil {
 		return
@@ -104,9 +103,6 @@ func loadMultiWindowFuncs() {
 	purego.RegisterLibFunc(&SDL3_RaiseWindowMulti, libSDL3, "SDL_RaiseWindow")
 	purego.RegisterLibFunc(&SDL3_SetWindowFullscreenMulti, libSDL3, "SDL_SetWindowFullscreen")
 	purego.RegisterLibFunc(&SDL3_GetErrorMulti, libSDL3, "SDL_GetError")
-	purego.RegisterLibFunc(&SDL3_SetWindowIcon, libSDL3, "SDL_SetWindowIcon")
-	purego.RegisterLibFunc(&SDL3_CreateSurfaceFrom, libSDL3, "SDL_CreateSurfaceFrom")
-	purego.RegisterLibFunc(&SDL3_DestroySurface, libSDL3, "SDL_DestroySurface")
 }
 
 // loadWindowIconFuncs is its own once: loadMultiWindowFuncs returns early once
