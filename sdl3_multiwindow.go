@@ -88,6 +88,7 @@ var (
 )
 
 // loadMultiWindowFuncs registers the extra SDL3 entry points once.
+// loadMultiWindowFuncs registers the extra SDL3 entry points once.
 func loadMultiWindowFuncs() {
 	if SDL3_GetWindowID != nil {
 		return
