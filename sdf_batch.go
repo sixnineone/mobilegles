@@ -861,7 +861,7 @@ func readBackBatch(off, size int, dst unsafe.Pointer) bool {
 			if lib == 0 {
 				continue
 			}
-			if sym, err := purego.Dlsym(lib, "glGetBufferSubData"); err == nil && sym != 0 {
+			if sym := dlSymbol(lib, "glGetBufferSubData"); sym != 0 {
 				purego.RegisterFunc(&glGetBufferSubDataRead, sym)
 				break
 			}

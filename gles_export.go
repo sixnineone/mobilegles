@@ -64,19 +64,19 @@ func LoadGLESFromLib(lib uintptr) {
 	purego.RegisterLibFunc(&glReadPixels, lib, "glReadPixels")
 
 	// Optional GPU timer query functions (not in GLES 2.0 core)
-	sym, _ := purego.Dlsym(lib, "glGenQueries")
+	sym := dlSymbol(lib, "glGenQueries")
 	if sym != 0 {
 		purego.RegisterFunc(&glGenQueries, sym)
 	}
-	sym, _ = purego.Dlsym(lib, "glBeginQuery")
+	sym = dlSymbol(lib, "glBeginQuery")
 	if sym != 0 {
 		purego.RegisterFunc(&glBeginQuery, sym)
 	}
-	sym, _ = purego.Dlsym(lib, "glEndQuery")
+	sym = dlSymbol(lib, "glEndQuery")
 	if sym != 0 {
 		purego.RegisterFunc(&glEndQuery, sym)
 	}
-	sym, _ = purego.Dlsym(lib, "glGetQueryObjectiv")
+	sym = dlSymbol(lib, "glGetQueryObjectiv")
 	if sym != 0 {
 		purego.RegisterFunc(&glGetQueryObjectiv, sym)
 	}
