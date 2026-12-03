@@ -2,6 +2,7 @@ package mobilegles
 
 import (
 	"fmt"
+	sdl "github.com/sixnineone/meui-sdl"
 	"log"
 	"os"
 	"path/filepath"
@@ -389,16 +390,16 @@ func InitRenderer() error {
 
 	rectRenderer = &RectRenderer{}
 
-	// Ensure GL functions are loaded. SDL_GL_GetProcAddress routes
-	// through whichever API the window created (GLX or EGL) — always
-	// prefer it; the GLES/EGL-direct path is Android-only.
+	// Ensure GL functions are loaded. SDL_GL_GetProcAddress routes through
+	// whichever API the window created (GLX or EGL); the GLES/EGL-direct path
+	// is Android-only.
 	if glUseProgram == nil {
-		if SDL3_GL_GetProcAddress != nil && sdl3Window != nil {
-			loadGL3Functions()
-		} else if eglContextReady() {
+		if eglContextReady() {
 			loadGLESFromEGL()
-		} else if SDL_GL_GetProcAddress != nil && sdlWindow != nil {
-			loadGLFunctions()
+		} else if sdl.GetGL3ProcAddress("glGetIntegerv") != 0 {
+			loadGL3Functions()
+		} else {
+			_ = loadGLFunctions()
 		}
 	}
 
