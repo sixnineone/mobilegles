@@ -22,6 +22,8 @@ var (
 	SDL3_CreateWindow       func(title uintptr, w int32, h int32, flags uint64) unsafe.Pointer
 	SDL3_DestroyWindow      func(unsafe.Pointer)
 	SDL3_PollEvent          func(event unsafe.Pointer) bool
+	SDL3_AddEventWatch      func(filter uintptr, userdata uintptr) bool
+	SDL3_SetEventFilter     func(filter uintptr, userdata uintptr)
 	SDL3_GL_CreateContext   func(unsafe.Pointer) unsafe.Pointer
 	SDL3_GL_MakeCurrent     func(unsafe.Pointer, unsafe.Pointer)
 	SDL3_GL_SwapWindow      func(unsafe.Pointer)
@@ -58,7 +60,14 @@ const (
 	// explicitly; NOTE: window events start at 0x202 and keyboard text
 	// events differ from SDL2 (TEXT_INPUT=0x303 here, 0x303 was
 	// SDL2's TEXT_EDITING-adjacent numbering).
-	SDL3_EVENT_QUIT uint32 = 0x100
+	SDL3_EVENT_QUIT                uint32 = 0x100
+	SDL3_EVENT_APP_TERMINATING     uint32 = 0x101
+	SDL3_EVENT_APP_LOW_MEMORY      uint32 = 0x102
+	SDL3_EVENT_APP_WILL_BACKGROUND uint32 = 0x103
+	SDL3_EVENT_APP_DID_BACKGROUND  uint32 = 0x104
+	SDL3_EVENT_APP_WILL_FOREGROUND uint32 = 0x105
+	SDL3_EVENT_APP_DID_FOREGROUND  uint32 = 0x106
+	SDL3_EVENT_DISPLAY_ORIENTATION uint32 = 0x151
 
 	// Window events (SDL_EVENT_WINDOW_*)
 	SDL3_EVENT_WINDOW_SHOWN                 uint32 = 0x202
@@ -237,6 +246,8 @@ func initSDL3() error {
 	purego.RegisterLibFunc(&SDL3_CreateWindow, libSDL3, "SDL_CreateWindow")
 	purego.RegisterLibFunc(&SDL3_DestroyWindow, libSDL3, "SDL_DestroyWindow")
 	purego.RegisterLibFunc(&SDL3_PollEvent, libSDL3, "SDL_PollEvent")
+	purego.RegisterLibFunc(&SDL3_AddEventWatch, libSDL3, "SDL_AddEventWatch")
+	purego.RegisterLibFunc(&SDL3_SetEventFilter, libSDL3, "SDL_SetEventFilter")
 	purego.RegisterLibFunc(&SDL3_GetModState, libSDL3, "SDL_GetModState")
 	purego.RegisterLibFunc(&SDL3_GL_CreateContext, libSDL3, "SDL_GL_CreateContext")
 	purego.RegisterLibFunc(&SDL3_GL_MakeCurrent, libSDL3, "SDL_GL_MakeCurrent")
@@ -361,6 +372,72 @@ func ProcessSDL3Events(win *Window) {
 // which is the normal state.
 var sensorHandler func(sensorID uint32, values [6]float32)
 
+// appEventHandler receives application lifecycle and display-orientation
+// events. SDL's documentation requires these to be handled from an event watch:
+// on Android/iOS they can arrive while the normal poll loop is not running, which
+// is precisely the background transition an app must not miss.
+var appEventHandler func(Event)
+
+// SetAppEventHandler installs the receiver for lifecycle/orientation events.
+func SetAppEventHandler(fn func(Event)) { appEventHandler = fn }
+
+var sdlEventWatchCallback uintptr
+var appEventWatchInstalled bool
+
+// AppEventWatchInstalled reports whether SDL accepted the lifecycle/orientation
+// event watch. It exists for diagnostics on devices where the watch cannot be
+// installed before the event loop starts.
+func AppEventWatchInstalled() bool { return appEventWatchInstalled }
+
+// AppEventWatchAvailable reports whether the SDL symbol and a callback pointer
+// exist. Used by the Android smoke app to distinguish "not loaded" from
+// "SDL refused the watch".
+func AppEventWatchAvailable() bool { return SDL3_AddEventWatch != nil }
+
+func installAppEventWatch() {
+	if SDL3_AddEventWatch == nil || sdlEventWatchCallback != 0 {
+		return
+	}
+	cb := purego.NewCallback(func(userdata, event uintptr) uintptr {
+		if event == 0 {
+			return 1
+		}
+		typ := *(*uint32)(unsafe.Pointer(event))
+		var ev Event
+		switch typ {
+		case SDL3_EVENT_APP_TERMINATING:
+			ev = Event{Type: EventAppTerminating}
+		case SDL3_EVENT_APP_LOW_MEMORY:
+			ev = Event{Type: EventAppLowMemory}
+		case SDL3_EVENT_APP_WILL_BACKGROUND, SDL3_EVENT_APP_DID_BACKGROUND:
+			ev = Event{Type: EventAppPause}
+		case SDL3_EVENT_APP_WILL_FOREGROUND, SDL3_EVENT_APP_DID_FOREGROUND:
+			ev = Event{Type: EventAppResume}
+		case SDL3_EVENT_DISPLAY_ORIENTATION:
+			ev = Event{Type: EventOrientationChanged, Orientation: int(*(*int32)(unsafe.Pointer(event + 20)))}
+		default:
+			return 1
+		}
+		if h := appEventHandler; h != nil {
+			h(ev)
+		}
+		return 1
+	})
+	if SDL3_AddEventWatch(cb, 0) {
+		sdlEventWatchCallback = cb
+		appEventWatchInstalled = true
+		return
+	}
+	// SDL_AddEventWatch can refuse before the event subsystem has fully
+	// initialised. A filter sees the same events and has no allocation failure
+	// path, so it is the fallback rather than losing background delivery.
+	if SDL3_SetEventFilter != nil {
+		SDL3_SetEventFilter(cb, 0)
+		sdlEventWatchCallback = cb
+		appEventWatchInstalled = true
+	}
+}
+
 // SetSensorHandler installs the receiver for sensor updates, or clears it with
 // nil. The pump calls it on the UI thread, in the same pass as every other
 // event, so a sensor sample arrives through the same serialized path as input —
@@ -371,6 +448,7 @@ func pumpSDLEvents(route func(winID uint32, ev Event), fallback *Window) {
 	if SDL3_PollEvent == nil || sdl3Window == nil {
 		return
 	}
+	installAppEventWatch()
 
 	var eventBuf [128]byte
 	for {
@@ -392,12 +470,6 @@ func pumpSDLEvents(route func(winID uint32, ev Event), fallback *Window) {
 		switch eventType {
 		case SDL3_EVENT_QUIT:
 			route(0, Event{Type: EventQuit})
-		case SDL3_EVENT_WINDOW_CLOSE_REQUESTED:
-			push(Event{Type: EventQuit})
-		case SDL3_EVENT_WINDOW_RESIZED, SDL3_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-			w := *(*int32)(unsafe.Pointer(&eventBuf[sdl3OffsetWindowEventData1]))
-			h := *(*int32)(unsafe.Pointer(&eventBuf[sdl3OffsetWindowEventData2]))
-			push(Event{Type: EventResize, Width: w, Height: h})
 		case SDL3_EVENT_WINDOW_FOCUS_GAINED:
 			push(Event{Type: EventFocusGained})
 		case SDL3_EVENT_WINDOW_FOCUS_LOST:

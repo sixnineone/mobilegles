@@ -35,6 +35,9 @@ const (
 	EventFocusLost                    // window/app lost focus
 	EventAppPause                     // mobile: app backgrounded
 	EventAppResume                    // mobile: app foregrounded
+	EventAppLowMemory                 // mobile: the OS is low on memory
+	EventAppTerminating               // mobile: the OS is terminating the app
+	EventOrientationChanged           // display orientation changed (Orientation)
 	EventFileDrop                     // file dropped on window (Files)
 )
 
@@ -251,6 +254,9 @@ type Event struct {
 	Axis       int
 	Value      float32
 	Hat        int
+
+	// Display orientation (EventOrientationChanged): SDL_ORIENTATION_* value.
+	Orientation int
 
 	// Misc
 	Files []string
