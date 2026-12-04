@@ -1,26 +1,19 @@
-# mobilegles
+# mobilegles (compatibility)
 
-The renderer behind [MeUI](https://github.com/sixnineone/meui): an SDL3 + OpenGL batch
-renderer for shapes, text and images, with a software fallback for headless rendering.
+Legacy OpenGL/GLES renderer module for MeUI. It is kept published so old imports
+continue to build; it is **not** part of the current renderer stack and receives
+no new features.
 
-It is a pure-Go module. Calls into SDL3 and OpenGL go through purego, so the desktop
-build works with `CGO_ENABLED=0`; cgo is only needed for the mobile cross-builds.
+Use these modules instead:
 
-```go
-import "github.com/sixnineone/mobilegles"
-```
+| Old | Current |
+|---|---|
+| `mobilegles` renderer | [`meui-render-gl`](https://github.com/sixnineone/meui-render-gl) |
+| `mobilegles` window/input | [`meui-sdl`](https://github.com/sixnineone/meui-sdl) |
+| `meui-gl/render` device adapter | [`meui-render`](https://github.com/sixnineone/meui-render) |
+| — | [`meui-render-sdlgpu`](https://github.com/sixnineone/meui-render-sdlgpu) for Vulkan/Metal/D3D12 |
 
-`resources/fonts/` holds the embedded Roboto faces (Apache 2.0). The shaders are in
-`shaders/`. `cmd/` contains the renderer's own probes and a demo.
+The module is frozen at the last compatibility release; see `go.mod` for its
+pinned `meui-sdl` version. New applications should not import it.
 
-## Build
-
-```sh
-CGO_ENABLED=0 go build ./...
-CGO_ENABLED=0 go test ./...
-```
-
-## Licence
-
-MIT — see `LICENSE`. Roboto is Apache 2.0 (see `LICENSES/Apache-2.0.txt`); other
-dependency notices are in `LICENSES/`.
+MIT.
